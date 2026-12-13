@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin dashboard</title>
+<link rel="stylesheet" href="/staff.css">
+<style>
+.wrap{padding:18px 22px 60px;max-width:1200px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.bar h2{font-size:22px;margin-right:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.kpi small{color:var(--muted);font-size:10px}
+.kpi b{display:block;font-size:26px;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:11px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:14px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;min-width:0}
+.card h3{font-size:11px;color:var(--muted);margin-bottom:12px}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--muted);font-size:11px;font-family:inherit}
+svg .val{fill:var(--text);font-weight:700}
+.hbar{display:grid;grid-template-columns:130px 1fr 70px;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.hbar .t{height:10px;background:#2b2218;border-radius:99px;overflow:hidden}
+.hbar .t i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.hbar span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar span:last-child{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.stack{display:flex;height:16px;border-radius:99px;overflow:hidden;margin:6px 0 12px;background:#2b2218}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.cm{border-top:1px solid var(--line);padding:8px 0;font-size:13px}
+.cm small{color:var(--muted)}
+.empty{color:var(--muted);font-size:13px;padding:10px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-size:10px;font-weight:600;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+.sw{width:38px;height:22px;border-radius:999px;background:#3a2f26;position:relative}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw.on{background:var(--ok)}.sw.on::after{left:19px}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:30;padding:22px;overflow:auto;transform:translateX(100%);transition:transform .22s}
+.panel.show{transform:none}
+.panel h3{font-size:22px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.panel .x{font-size:22px;color:var(--muted)}
+.f{display:flex;flex-direction:column;gap:5px;margin-top:12px;font-size:12px;color:var(--muted)}
+.f input,.f select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.f input:focus,.f select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.checks{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:14px;color:var(--text)}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-top:10px}
+.back{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:25;display:none}.back.show{display:block}
+.cat{font-size:10px;padding:2px 8px;border-radius:999px;background:#2b2218;color:var(--muted)}
+@media(max-width:560px){.hbar{grid-template-columns:90px 1fr 60px}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Dine<b>Flow</b> · Admin</h1>
+  <span class="live" id="live"><i></i>LIVE</span>
+  <nav><a href="/floor">Floor</a><a href="/kitchen">Kitchen</a><a href="/admin" class="on">Admin</a><a href="/">Home</a></nav></header>
+
+<div class="wrap">
+  <div class="bar">
+    <h2>Sales and menu</h2>
+    <button class="btn ghost sm" id="sample" type="button">Load sample data</button>
+    <button class="btn ghost sm" id="csv" type="button">Export bills (CSV)</button>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid2">
+    <div class="card"><h3 class="mono">REVENUE BY HOUR · TODAY</h3><div id="c-hour"></div></div>
+    <div class="card"><h3 class="mono">REVENUE · LAST 7 DAYS</h3><div id="c-day"></div></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3 class="mono">TOP DISHES · 7 DAYS</h3><div id="c-top"></div></div>
+    <div class="card"><h3 class="mono">PAYMENT MIX · 7 DAYS</h3><div id="c-pay"></div>
+      <h3 class="mono" style="margin-top:20px">AVERAGE TIME TO READY · BY STATION</h3><div id="c-prep"></div></div>
+  </div>
+  <div class="card" style="margin-bottom:14px"><h3 class="mono">GUEST RATINGS · 7 DAYS</h3><div id="c-rate"></div></div>
+
+  <div class="card">
+    <div class="bar" style="margin-bottom:8px"><h3 class="mono" style="margin:0;margin-right:auto">MENU MANAGER</h3><button class="btn sm" id="add" type="button">+ Add dish</button></div>
+    <div class="tw"><table><thead><tr><th>DISH</th><th>CATEGORY</th><th>PRICE</th><th>HALF</th><th>STATION</th><th>PREP</th><th>AVAILABLE</th><th></th></tr></thead><tbody id="menu"></tbody></table></div>
+  </div>
+</div>
+
+<div class="back" id="back"></div>
+<aside class="panel" id="panel" aria-label="Dish editor"></aside>
+
+<script src="/staff.js"></script>
+<script>
+const { esc, api } = Staff;
+const money = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+const COLORS = { upi: '#ff6a2b', card: '#5b8cff', cash: '#3ddc84' };
+let A = null, MENU = [], busy = false;
+
+/* ---------------- charts (plain SVG, no libraries) ---------------- */
+function bars(data, { fmt = money, h = 200 } = {}) {
+  const W = 560, padL = 8, padB = 24, padT = 22, plotH = h - padB - padT;
+  const max = Math.max(1, ...data.map((d) => d.value));
+  const step = Math.pow(10, Math.floor(Math.log10(max))), nice = Math.ceil(max / step) * step;
+  const bw = (W - padL * 2) / data.length;
+  let g = '';
+  for (let i = 0; i <= 3; i++) {
+    const y = padT + plotH - (plotH * i) / 3;
+    g += `<line x1="${padL}" x2="${W - padL}" y1="${y}" y2="${y}" stroke="#34261a" stroke-width="1" ${i ? 'stroke-dasharray="3 4"' : ''}/>`;
+  }
+  data.forEach((d, i) => {
+    const bh = (plotH * d.value) / nice, x = padL + i * bw + bw * 0.18, w = bw * 0.64, y = padT + plotH - bh;
+    g += `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(bh, d.value ? 2 : 0)}" rx="4" fill="${d.hot ? '#ff6a2b' : '#a8532b'}"><title>${esc(d.label)}: ${fmt(d.value)}</title></rect>`;
+    if (data.length <= 14 && d.value) g += `<text class="val" x="${x + w / 2}" y="${y - 6}" text-anchor="middle">${fmt(d.value).replace('₹', '')}</text>`;
+    g += `<text x="${x + w / 2}" y="${h - 6}" text-anchor="middle">${esc(d.label)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${h}" role="img">${g}</svg>`;
+}
+function hbars(rows, fmt) {
+  if (!rows.length) return '<div class="empty">No data yet. Load sample data to see this chart.</div>';
+  const max = Math.max(...rows.map((r) => r.value));
+  return rows.map((r) => `<div class="hbar"><span title="${esc(r.label)}">${esc(r.label)}</span><span class="t"><i style="width:${(r.value / max) * 100}%;${r.color ? 'background:' + r.color : ''}"></i></span><span>${fmt(r.value)}</span></div>`).join('');
+}
+
+/* ---------------- render ---------------- */
+function render() {
+  const a = A, t = a.today;
+  document.getElementById('kpis').innerHTML = [
+    ['REVENUE TODAY', money(t.revenue), `${t.bills} bill${t.bills === 1 ? '' : 's'}`],
+    ['AVERAGE BILL', money(t.avgBill), `7-day avg ${money(a.week.avgBill)}`],
+    ['ORDERS TODAY', t.orders, 'sent to the kitchen'],
+    ['TIPS TODAY', money(t.tips), ''],
+    ['7-DAY REVENUE', money(a.week.revenue), `${a.week.bills} bills`],
+    ['AVG RATING', a.rating.n ? a.rating.avg + ' ★' : '–', `${a.rating.n} review${a.rating.n === 1 ? '' : 's'}`],
+  ].map(([k, v, s]) => `<div class="kpi"><small class="mono">${k}</small><b>${v}</b><span>${s || '&nbsp;'}</span></div>`).join('');
+
+  const hours = a.byHour.filter((b) => b.h >= 10 && b.h <= 23), peak = Math.max(...hours.map((b) => b.revenue));
+  document.getElementById('c-hour').innerHTML = bars(hours.map((b) => ({ label: String(b.h).padStart(2, '0'), value: b.revenue, hot: peak > 0 && b.revenue === peak })));
+  const dpeak = Math.max(...a.byDay.map((d) => d.revenue));
+  document.getElementById('c-day').innerHTML = bars(a.byDay.map((d) => ({ label: d.label, value: d.revenue, hot: dpeak > 0 && d.revenue === dpeak })));
+  document.getElementById('c-top').innerHTML = hbars(a.top.map((x) => ({ label: x.name, value: x.qty })), (v) => v + ' sold');
+
+  const total = Object.values(a.methods).reduce((s, m) => s + m.revenue, 0);
+  document.getElementById('c-pay').innerHTML = total
+    ? `<div class="stack">${Object.entries(a.methods).map(([k, m]) => `<i style="width:${(m.revenue / total) * 100}%;background:${COLORS[k] || '#888'}"></i>`).join('')}</div>
+       <div class="legend">${Object.entries(a.methods).map(([k, m]) => `<span><i style="background:${COLORS[k] || '#888'}"></i>${k.toUpperCase()} ${Math.round((m.revenue / total) * 100)}% · ${m.bills} bills</span>`).join('')}</div>`
+    : '<div class="empty">No payments yet.</div>';
+  const names = { tandoor: 'Tandoor', curry: 'Curry', drinks: 'Drinks & dessert' };
+  document.getElementById('c-prep').innerHTML = hbars(a.prep.map((p) => ({ label: names[p.station] || p.station, value: p.avg_min })), (v) => v + ' min');
+
+  const mx = Math.max(1, ...a.rating.dist);
+  document.getElementById('c-rate').innerHTML = a.rating.n
+    ? `<div class="grid2" style="margin:0"><div>${[5, 4, 3, 2, 1].map((s) => `<div class="hbar" style="grid-template-columns:40px 1fr 40px"><span>${s} ★</span><span class="t"><i style="width:${(a.rating.dist[s - 1] / mx) * 100}%;background:#ffc247"></i></span><span>${a.rating.dist[s - 1]}</span></div>`).join('')}</div>
+       <div>${a.rating.recent.length ? a.rating.recent.map((r) => `<div class="cm">“${esc(r.comment)}”<br><small>${'★'.repeat(r.stars)} · Table ${r.table_no}</small></div>`).join('') : '<div class="empty">No written comments yet.</div>'}</div></div>`
+    : '<div class="empty">No reviews yet. Guests can rate their meal after paying.</div>';
+
+  const sb = document.getElementById('sample');
+  sb.textContent = a.hasSample ? 'Remove sample data' : 'Load sample data';
+}
+
+function renderMenu() {
+  document.getElementById('menu').innerHTML = MENU.map((m) => `<tr>
+    <td>${esc(m.emoji)} <b>${esc(m.name)}</b></td><td><span class="cat">${esc(m.category)}</span></td>
+    <td class="n">${money(m.price)}</td><td class="n">${m.price_half ? money(m.price_half) : '–'}</td>
+    <td>${esc(m.station)}</td><td class="n">${m.prep_min} min</td>
+    <td><button class="sw ${m.available ? 'on' : ''}" aria-label="Toggle availability of ${esc(m.name)}" onclick="toggle(${m.id},${!m.available})"></button></td>
+    <td><button class="btn ghost sm" onclick="edit(${m.id})">Edit</button></td></tr>`).join('');
+}
+
+/* ---------------- loading ---------------- */
+async function load() {
+  try {
+    const [a, menu] = await Promise.all([api('/api/admin/analytics'), fetch('/api/menu').then((r) => r.json())]);
+    A = a; MENU = menu; render(); renderMenu();
+  } catch (e) { if (e.message !== 'locked') { console.error(e); Staff.toast(e.message); } }
+}
+let loadTimer; const scheduleLoad = () => { clearTimeout(loadTimer); loadTimer = setTimeout(load, 250); };
+
+/* ---------------- actions ---------------- */
+async function toggle(id, available) { try { await api(`/api/menu/${id}/availability`, { available }); load(); } catch (e) { Staff.toast(e.message); } }
+
+document.getElementById('sample').onclick = async (e) => {
+  if (busy) return; busy = true; e.target.disabled = true;
+  try {
+    if (A && A.hasSample) { await api('/api/admin/clear-sample', {}); Staff.toast('Sample data removed'); }
+    else { const r = await api('/api/admin/sample-data', {}); Staff.toast(`Loaded ${r.bills} sample bills`); }
+    await load();
+  } catch (err) { Staff.toast(err.message); }
+  busy = false; e.target.disabled = false;
+};
+
+document.getElementById('csv').onclick = async () => {
+  try {
+    const r = await fetch('/api/export/receipts.csv', { headers: { 'X-Staff-Pin': sessionStorage.getItem('staffPin') || '' } });
+    if (!r.ok) throw new Error('Export failed');
+    const url = URL.createObjectURL(await r.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'dineflow-bills.csv' });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (err) { Staff.toast(err.message); }
+};
+
+/* ---------------- dish editor ---------------- */
+const CATS = ['Starters', 'Mains', 'Breads', 'Drinks', 'Desserts'], STATIONS = [['tandoor', 'Tandoor'], ['curry', 'Curry'], ['drinks', 'Drinks & dessert']];
+function edit(id) {
+  const m = id ? MENU.find((x) => x.id === id) : { name: '', descr: '', category: 'Mains', station: 'curry', price: '', price_half: null, prep_min: 12, spice: 1, emoji: '🍽️', veg: true, allergens: [] };
+  const p = document.getElementById('panel');
+  p.innerHTML = `<h3>${id ? 'Edit dish' : 'Add a dish'}<button class="x" type="button" onclick="closePanel()" aria-label="Close">✕</button></h3>
+  <form id="dish" autocomplete="off">
+    <label class="f">Name<input name="name" maxlength="60" required value="${esc(m.name)}"></label>
+    <label class="f">Description<input name="descr" maxlength="140" value="${esc(m.descr)}"></label>
+    <div class="row"><label class="f">Category<select name="category">${CATS.map((c) => `<option ${c === m.category ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="f">Kitchen station<select name="station">${STATIONS.map(([k, l]) => `<option value="${k}" ${k === m.station ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="row"><label class="f">Price (₹)<input name="price" type="number" min="1" max="5000" required value="${m.price}"></label>
+      <label class="f">Half price (optional)<input name="price_half" type="number" min="1" max="5000" value="${m.price_half ?? ''}"></label></div>
+    <div class="row"><label class="f">Prep time (min)<input name="prep_min" type="number" min="1" max="90" required value="${m.prep_min}"></label>
+      <label class="f">Spice 0–3<input name="spice" type="number" min="0" max="3" value="${m.spice}"></label>
+      <label class="f">Emoji<input name="emoji" maxlength="8" value="${esc(m.emoji)}"></label></div>
+    <div class="f">Allergens<div class="checks">${['Dairy', 'Nuts', 'Gluten'].map((a) => `<label><input type="checkbox" name="allergen" value="${a}" ${m.allergens.includes(a) ? 'checked' : ''}> ${a}</label>`).join('')}
+      <label><input type="checkbox" name="veg" ${m.veg ? 'checked' : ''}> Vegetarian</label></div></div>
+    <div class="err" id="err" role="alert"></div>
+    <button class="btn" style="width:100%;padding:12px;margin-top:4px">${id ? 'Save changes' : 'Add to menu'}</button>
+  </form>`;
+  document.getElementById('back').classList.add('show');
+  requestAnimationFrame(() => p.classList.add('show'));
+  document.getElementById('dish').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const f = ev.target, v = (n) => f.elements[n].value;
+    const body = { name: v('name'), descr: v('descr'), category: v('category'), station: v('station'), price: v('price'),
+      price_half: v('price_half') === '' ? null : v('price_half'), prep_min: v('prep_min'), spice: v('spice'), emoji: v('emoji'),
+      veg: f.elements.veg.checked, allergens: [...f.querySelectorAll('[name=allergen]:checked')].map((x) => x.value) };
+    try { await api(id ? `/api/menu/${id}` : '/api/menu', body); closePanel(); Staff.toast(id ? 'Dish updated' : 'Dish added'); load(); }
+    catch (err) { document.getElementById('err').textContent = err.message; }
+  };
+  p.querySelector('input').focus();
+}
+function closePanel() { document.getElementById('back').classList.remove('show'); document.getElementById('panel').classList.remove('show'); }
+document.getElementById('add').onclick = () => edit(0);
+document.getElementById('back').onclick = closePanel;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
+
+Staff.live(() => scheduleLoad());
+if (!Staff.hasPin()) Staff.showGate(); else load();
+</script>
+</body>
+</html>

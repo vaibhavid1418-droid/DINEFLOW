@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table QR codes</title>
+<link rel="stylesheet" href="/staff.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:22px}
+.bar{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}
+.bar label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+.bar input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:15px}
+.bar p{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.tent{background:#fff;color:#1c140e;border-radius:16px;padding:20px;text-align:center;break-inside:avoid}
+.tent h3{font-size:22px}.tent small{display:block;color:#8a7b6d;margin:2px 0 12px;font-size:11px;letter-spacing:.1em}
+.tent .q{display:grid;place-items:center;min-height:180px}
+.tent .n{display:inline-block;background:#1c140e;color:#fff;border-radius:999px;padding:4px 14px;margin-top:12px;font-weight:700;font-size:13px}
+.tent .u{font-size:10px;color:#8a7b6d;word-break:break-all;margin-top:8px}
+@media print{body{background:#fff}header,.bar{display:none}.tent{border:1px solid #ccc}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Dine<b>Flow</b> · Table QR codes</h1><nav><button class="btn sm" onclick="print()">Print</button><a href="/floor">Floor</a><a href="/">Home</a></nav></header>
+<div class="wrap">
+<div class="bar"><label>Base address that guests' phones can reach</label><input id="base">
+<p>On your laptop use <b>http://localhost:3000</b>. For a real demo with phones on the same Wi-Fi, replace it with your computer's LAN address, e.g. <b>http://192.168.1.20:3000</b>.</p></div>
+<div class="grid" id="grid"></div></div>
+<script>
+const base = document.getElementById('base'); base.value = location.origin;
+let tables = [];
+function draw() {
+  const root = base.value.replace(/\/+$/, '');
+  const g = document.getElementById('grid'); g.innerHTML = '';
+  tables.forEach((t) => {
+    const url = `${root}/t/${t.no}`;
+    const d = document.createElement('div'); d.className = 'tent';
+    d.innerHTML = `<h3>Scan to order</h3><small>TABLE ${String(t.no).padStart(2, '0')}</small><div class="q"></div><span class="n">Table ${t.no}</span><div class="u">${url}</div>`;
+    g.appendChild(d);
+    if (window.QRCode) new QRCode(d.querySelector('.q'), { text: url, width: 170, height: 170, correctLevel: QRCode.CorrectLevel.M });
+    else d.querySelector('.q').innerHTML = `<a href="${url}" style="color:#ff5a1f">Open table ${t.no}</a>`;
+  });
+}
+fetch('/api/config').then((r) => r.json()).then((c) => { tables = c.tables; draw(); });
+base.addEventListener('input', draw);
+</script></body></html>

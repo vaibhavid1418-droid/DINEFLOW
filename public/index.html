@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DineFlow · QR restaurant system</title>
+<link rel="stylesheet" href="/staff.css">
+<style>
+.hero{max-width:980px;margin:0 auto;padding:64px 22px 30px}
+.hero .k{color:var(--accent);font-size:12px}
+.hero h1{font-size:clamp(38px,7vw,68px);line-height:1.02;font-weight:800;margin:12px 0 16px}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{color:var(--muted);max-width:560px;line-height:1.6;font-size:17px}
+.cards{max-width:980px;margin:18px auto 50px;padding:0 22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.c{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;text-decoration:none;color:var(--text);transition:.15s}
+.c:hover{border-color:var(--accent);transform:translateY(-3px)}
+.c .i{font-size:30px}.c h3{margin:10px 0 4px}.c p{color:var(--muted);font-size:13px;line-height:1.5}
+.flow{max-width:980px;margin:0 auto 60px;padding:0 22px}
+.flow ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;counter-reset:s}
+.flow li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;color:var(--muted)}
+.flow li::before{content:counter(s,decimal-leading-zero);display:block;color:var(--accent);font-family:ui-monospace,monospace;font-size:11px;margin-bottom:4px}
+.flow li b{color:var(--text);display:block;font-size:14px;margin-bottom:2px}
+</style>
+</head>
+<body>
+<header class="top"><h1>Dine<b>Flow</b></h1><nav><a href="/floor">Floor</a><a href="/kitchen">Kitchen</a><a href="/admin">Admin</a><a href="/qr">QR codes</a></nav></header>
+<section class="hero"><div class="k mono">● QR TABLE ORDERING SYSTEM</div>
+<h1>Scan. Order. Eat.<br><em>Pay at the table.</em></h1>
+<p>Guests scan a QR code, order from their phone and track the food live. The kitchen, the waiters and the floor manager all see every change instantly.</p></section>
+<div class="cards">
+<a class="c" id="g" href="/t/5"><div class="i">📱</div><h3>Guest app</h3><p>What a diner sees after scanning. Opens Table 5.</p></a>
+<a class="c" href="/kitchen"><div class="i">👨‍🍳</div><h3>Kitchen display</h3><p>Tickets by station with live timers. Staff PIN needed.</p></a>
+<a class="c" href="/floor"><div class="i">🗺️</div><h3>Floor overview</h3><p>All tables, waiter calls, sales and sold-out switches.</p></a>
+<a class="c" href="/admin"><div class="i">📊</div><h3>Admin dashboard</h3><p>Sales charts, top dishes, ratings, menu editor and CSV export.</p></a>
+<a class="c" href="/qr"><div class="i">🔳</div><h3>Table QR codes</h3><p>Generate and print a QR code for each table.</p></a>
+</div>
+<section class="flow"><ol>
+<li><b>Scan</b>QR on the table opens that table's page</li><li><b>Menu</b>Allergens, spice, half/full, combo deal</li>
+<li><b>Kitchen</b>Order is split across stations</li><li><b>Wait</b>Live countdown and queue position</li>
+<li><b>Call</b>Waiter or water, shown on the floor screen</li><li><b>Pay</b>Tip, UPI / card / cash, 5% GST</li>
+<li><b>Receipt</b>Email receipt and star rating</li><li><b>Overview</b>Every table's status at a glance</li></ol></section>
+</body></html>

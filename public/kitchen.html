@@ -1,0 +1,173 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen display</title>
+<link rel="stylesheet" href="/staff.css">
+<style>
+.stations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:18px 22px}
+@media(max-width:900px){.stations{grid-template-columns:1fr}}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:18px;min-height:60vh;display:flex;flex-direction:column}
+.col h2{padding:14px 16px;font-size:13px;display:flex;justify-content:space-between;border-bottom:2px solid var(--accent)}
+.col h2 span{color:var(--muted)}
+.tickets{padding:12px;display:flex;flex-direction:column;gap:12px;flex:1}
+.ticket{background:var(--panel-2);border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:12px;padding:12px 14px}
+.ticket.warn{border-left-color:var(--warn)}
+.ticket.late{border-left-color:var(--bad);animation:pulse 1.6s infinite}
+.ticket.cooking{background:#2a1a0e}
+@keyframes pulse{50%{box-shadow:0 0 0 3px rgba(255,77,77,.25)}}
+@media(prefers-reduced-motion:reduce){.ticket.late{animation:none}}
+.tk-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.tk-head b{font-size:20px}
+.tk-head .t{font-variant-numeric:tabular-nums;font-weight:700}
+.tk-guest{font-size:11px;color:var(--muted);margin-top:-6px;margin-bottom:6px}
+.line{display:flex;gap:8px;font-size:15px;padding:3px 0}
+.line b{color:var(--accent);min-width:28px}
+.line small{display:block;color:var(--warn);font-size:12px}
+.line small.half{display:inline;color:var(--accent-2)}
+.line.cooking-line{opacity:.8}
+.tk-actions{margin-top:10px;display:flex;gap:8px}
+.tk-actions .btn{flex:1}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.ready-h{padding:10px 16px;font-size:11px;color:var(--ok);border-top:1px solid var(--line)}
+.readyrow{display:flex;justify-content:space-between;align-items:center;padding:6px 16px;font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:40px 10px;font-size:14px}
+.late{background:#3a0f0f;color:var(--bad);border:1px solid var(--bad);padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+#stn{font:inherit;font-size:13px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.stations.one{grid-template-columns:1fr;max-width:560px;margin:0 auto}
+.line.alert-line span{color:var(--warn)}
+</style>
+</head>
+<body>
+<script>
+// Shows script errors and failed script/CSS loads on the page instead of failing silently.
+window.addEventListener('error', function (e) {
+  var el = e.target, msg;
+  if (el && (el.src || el.href)) msg = 'Failed to load ' + (el.src || el.href);
+  else msg = (e.message || 'Script error') + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')';
+  var d = document.createElement('pre');
+  d.style.cssText = 'background:#400;color:#fff;padding:8px 12px;margin:0;white-space:pre-wrap;font:12px monospace';
+  d.textContent = msg;
+  document.body.insertBefore(d, document.body.firstChild);
+}, true);
+</script>
+<header class="top"><h1>Dine<b>Flow</b> · Kitchen display</h1>
+  <span class="live" id="live"><i></i>LIVE</span>
+  <span class="late" id="late" hidden></span>
+  <nav><select id="stn" aria-label="Station filter"><option value="">All stations</option><option value="tandoor">Tandoor</option><option value="curry">Curry</option><option value="drinks">Drinks &amp; dessert</option></select>
+  <button class="btn ghost sm" id="mute" type="button"></button>
+  <a href="/floor">Floor</a><a href="/kitchen" class="on">Kitchen</a><a href="/admin">Admin</a><a href="/">Home</a></nav></header>
+<div class="stations" id="stations"></div>
+<script src="/staff.js"></script>
+<script>
+const STATIONS = [['tandoor', 'TANDOOR'], ['curry', 'CURRY'], ['drinks', 'DRINKS & DESSERT']];
+const DONE = ['ready', 'served', 'cancelled', 'void'];   // never shown as active work
+let stationFilter = '';
+let data = { items: [], server_time: Date.now() }, offset = 0;
+let loadSeq = 0, loadTimer = null;
+
+/** Accepts epoch ms (number or numeric string) or a date string. Bare "YYYY-MM-DD HH:MM:SS" is treated as UTC. */
+function toMs(v) {
+  if (v == null || v === '') return NaN;
+  if (typeof v === 'number') return v;
+  if (/^\d+(\.\d+)?$/.test(v)) return Number(v);
+  const s = String(v);
+  return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(' ', 'T') + 'Z');
+}
+
+async function load() {
+  const seq = ++loadSeq;
+  try {
+    const res = await Staff.api('/api/kitchen');
+    if (seq !== loadSeq) return;                 // a newer request is in flight; drop this stale response
+    if (!res || !Array.isArray(res.items)) throw new Error('Unexpected /api/kitchen response: ' + JSON.stringify(res).slice(0, 200));
+    data = res;
+    const st = toMs(res.server_time);
+    offset = isNaN(st) ? 0 : st - Date.now();
+    render();
+  } catch (e) {
+    if (e.message === 'locked') return;
+    console.error(e);
+    document.getElementById('stations').innerHTML = `<div class="empty" style="grid-column:1/-1">Couldn't load the kitchen display: ${Staff.esc(e.message)}</div>`;
+  }
+}
+
+/** Coalesce bursts of live events into one reload. */
+function scheduleLoad() {
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(load, 150);
+}
+
+/** Group items of one station into one ticket per order, oldest first. */
+function tickets(station) {
+  const map = new Map();
+  data.items.filter((i) => i.station === station && !DONE.includes(i.status)).forEach((i) => {
+    if (!map.has(i.order_id)) map.set(i.order_id, { order_id: i.order_id, table: i.table_no, guest: i.guest, created: toMs(i.order_created), items: [] });
+    map.get(i.order_id).items.push(i);
+  });
+  return [...map.values()].sort((a, b) => (a.created || 0) - (b.created || 0) || a.order_id - b.order_id);
+}
+
+function render() {
+  const box = document.getElementById('stations');
+  box.classList.toggle('one', !!stationFilter);
+  box.innerHTML = STATIONS.filter(([key]) => !stationFilter || key === stationFilter).map(([key, label]) => {
+    const ts = tickets(key);
+    const ready = data.items.filter((i) => i.station === key && i.status === 'ready');
+    return `<section class="col"><h2 class="mono">${label}<span>${ts.length} ticket${ts.length === 1 ? '' : 's'}</span></h2>
+      <div class="tickets">${ts.length ? ts.map(ticketHtml).join('') : '<div class="empty">All clear 🎉</div>'}</div>
+      ${ready.length ? `<div class="ready-h mono">READY FOR PICKUP</div>${ready.map((i) => `<div class="readyrow"><span>T${Staff.esc(String(i.table_no))} · ${Staff.esc(i.name)} ×${i.qty}</span><button class="btn ghost sm" onclick="setItems([${i.id}],'cooking',this)">Undo</button></div>`).join('')}` : ''}
+    </section>`;
+  }).join('');
+  tick();
+}
+
+function ticketHtml(t) {
+  const anyCooking = t.items.some((i) => i.status === 'cooking');
+  const anyQueued = t.items.some((i) => i.status !== 'cooking');
+  const queuedIds = t.items.filter((i) => i.status !== 'cooking').map((i) => i.id).join(',');
+  const ids = t.items.map((i) => i.id).join(',');
+  const prep = Math.max(...t.items.map((i) => Number(i.prep_min) || 0));
+  return `<div class="ticket ${anyCooking ? 'cooking' : ''}" data-created="${isNaN(t.created) ? '' : t.created}" data-prep="${prep}">
+    <div class="tk-head"><b>T${Staff.esc(String(t.table))}</b><span class="t mono">--:--</span></div><div class="tk-guest">#${t.order_id} · ${Staff.esc(t.guest || '')}</div>
+    ${t.items.map((i) => `<div class="line ${i.status === 'cooking' ? 'cooking-line' : ''}"><b>${i.qty}×</b><span>${Staff.esc(i.name)}${i.size === 'half' ? ' <small class="half">(HALF)</small>' : ''}${i.note ? `<small>⚠ ${Staff.esc(i.note)}</small>` : ''}</span></div>`).join('')}
+    <div class="tk-actions">${anyQueued ? `<button class="btn ghost" onclick="setItems([${queuedIds}],'cooking',this)">Start</button>` : ''}
+    <button class="btn ${anyCooking && !anyQueued ? 'ok' : ''}" onclick="setItems([${ids}],'ready',this)">Ready ✓</button></div></div>`;
+}
+
+async function setItems(ids, status, btn) {
+  if (btn) { if (btn.disabled) return; btn.disabled = true; }   // block double-taps
+  try { await Promise.all(ids.map((id) => Staff.api(`/api/order-items/${id}/status`, { status }))); }
+  catch (e) { Staff.toast(e.message); }
+  finally { load(); }                                           // always resync, even after a partial failure
+}
+
+function tick() {
+  const t = Date.now() + offset;
+  document.querySelectorAll('.ticket').forEach((el) => {
+    const created = Number(el.dataset.created);
+    const timer = el.querySelector('.t');
+    if (!el.dataset.created || isNaN(created)) { timer.textContent = '--:--'; return; }
+    const elapsed = Math.max(0, t - created), prep = Number(el.dataset.prep) * 60000;
+    timer.textContent = Staff.mmss(elapsed);
+    el.classList.toggle('late', prep > 0 && elapsed > prep * 1.25);
+    el.classList.toggle('warn', prep > 0 && elapsed > prep * .75 && elapsed <= prep * 1.25);
+  });
+  const late = document.querySelectorAll('.ticket.late').length, badge = document.getElementById('late');
+  badge.hidden = !late; badge.textContent = late + ' late';
+}
+setInterval(tick, 1000);
+
+Staff.live((type) => { if (type === 'new-order') Staff.beep(880, 150, 2); scheduleLoad(); });
+const muteBtn = document.getElementById('mute');
+const paintMute = () => { muteBtn.textContent = Staff.isMuted() ? '🔕 Sound off' : '🔔 Sound on'; };
+muteBtn.onclick = () => { Staff.setMuted(!Staff.isMuted()); paintMute(); if (!Staff.isMuted()) Staff.beep(880, 120, 1); };
+paintMute();
+document.getElementById('stn').onchange = (e) => { stationFilter = e.target.value; render(); };
+setInterval(() => { if (Staff.hasPin()) load(); }, 20000);      // safety net if the live connection drops
+if (!Staff.hasPin()) Staff.showGate(); else load();
+</script>
+</body>
+</html>
